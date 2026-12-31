@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#05070b" />
+  <title>USB 手机音箱</title>
+  <style>
+    :root {
+      --bg: #05070b;
+      --card: #0e131b;
+      --card-border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.25);
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+    }
+
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 18px 16px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 2px;
+    }
+
+    .title {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #131b26;
+      border: 1px solid var(--card-border);
+      color: var(--muted);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .status-pill.connected {
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.35);
+      background: rgba(34, 197, 94, 0.12);
+    }
+    .status-pill.connected .dot { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+
+    .status-pill.connecting {
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.35);
+      background: rgba(245, 158, 11, 0.12);
+    }
+    .status-pill.connecting .dot { background: var(--warn); }
+
+    .status-pill.error {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+      background: rgba(239, 68, 68, 0.12);
+    }
+    .status-pill.error .dot { background: var(--err); }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .play-btn {
+      width: 100%;
+      border: none;
+      border-radius: 16px;
+      padding: 20px 16px;
+      font-size: 19px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #04121f;
+      background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+      box-shadow: 0 8px 24px var(--accent-glow);
+      transition: transform 0.08s ease, filter 0.15s ease;
+    }
+
+    .play-btn:active {
+      transform: scale(0.985);
+    }
+
+    .play-btn.playing {
+      background: linear-gradient(135deg, #f87171, #ef4444);
+      color: #ffffff;
+      box-shadow: 0 8px 24px rgba(239, 68, 68, 0.25);
+    }
+
+    .row-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .label {
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .value-mono {
+      font-variant-numeric: tabular-nums;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .volume-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .mute-btn {
+      background: #17202e;
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .mute-btn.muted {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.45);
+      background: rgba(239, 68, 68, 0.12);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      height: 6px;
+      cursor: pointer;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .preset-btn {
+      background: #131b26;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      color: var(--text);
+      padding: 10px 8px;
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .preset-btn .p-title {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .preset-btn .p-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .preset-btn.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+    }
+
+    select {
+      width: 100%;
+      margin-top: 10px;
+      padding: 11px 12px;
+      border-radius: 10px;
+      background: #131b26;
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      font-size: 14px;
+      outline: none;
+    }
+
+    select:focus {
+      border-color: var(--accent);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 46px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #1e293b;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      left: 3px;
+      top: 3px;
+      background: #f8fafc;
+      border-radius: 50%;
+      transition: transform 0.2s ease;
+    }
+
+    .switch input:checked + .slider {
+      background: var(--accent);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(20px);
+    }
+
+    .note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+      line-height: 1.45;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .metric {
+      background: #111822;
+      border: 1px solid #1b2433;
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .metric .m-label {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .metric .m-val {
+      font-size: 15px;
+      font-weight: 700;
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .device-name {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="title">USB 手机音箱</div>
+      <div id="statusPill" class="status-pill">
+        <span class="dot"></span>
+        <span id="statusText">未连接</span>
+      </div>
+    </header>
+
+    <button id="playBtn" class="play-btn">开始播放</button>
+
+    <section class="card">
+      <div class="row-between">
+        <span class="label">音量增益</span>
+        <span id="volumeText" class="value-mono">100%</span>
+      </div>
+      <div class="volume-controls">
+        <button id="muteBtn" class="mute-btn">静音</button>
+        <input id="volumeSlider" type="range" min="0" max="150" value="100" step="1" />
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row-between">
+        <span class="label">目标缓冲延迟</span>
+        <span id="targetLatencyText" class="value-mono">45 ms</span>
+      </div>
+      <div class="preset-grid">
+        <button class="preset-btn" data-ms="25">
+          <span class="p-title">超低 25ms</span>
+          <span class="p-sub">USB 推荐</span>
+        </button>
+        <button class="preset-btn active" data-ms="45">
+          <span class="p-title">均衡 45ms</span>
+          <span class="p-sub">默认观影</span>
+        </button>
+        <button class="preset-btn" data-ms="80">
+          <span class="p-title">稳定 80ms</span>
+          <span class="p-sub">防爆音</span>
+        </button>
+        <button class="preset-btn" data-ms="150">
+          <span class="p-title">抗抖 150ms</span>
+          <span class="p-sub">Wi-Fi 弱网</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row-between">
+        <span class="label">电脑音频源</span>
+        <span id="deviceHint" class="note" style="margin-top:0">切换即时生效</span>
+      </div>
+      <select id="deviceSelect">
+        <option value="">正在读取设备列表…</option>
+      </select>
+    </section>
+
+    <section class="card">
+      <div class="toggle-row">
+        <div>
+          <div class="label" style="color:var(--text)">防止息屏 (Wake Lock)</div>
+          <div id="wakeNote" class="note" style="margin-top:2px">观影时保持手机屏幕常亮</div>
+        </div>
+        <label class="switch">
+          <input id="wakeToggle" type="checkbox" />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="label">实时状态</div>
+      <div class="metrics">
+        <div class="metric">
+          <div class="m-label">播放引擎</div>
+          <div id="engineText" class="m-val">待机</div>
+        </div>
+        <div class="metric">
+          <div class="m-label">当前缓冲延迟</div>
+          <div id="bufferText" class="m-val">-- ms</div>
+        </div>
+        <div class="metric">
+          <div class="m-label">往返延迟 (RTT)</div>
+          <div id="rttText" class="m-val">-- ms</div>
+        </div>
+        <div class="metric">
+          <div class="m-label">音频格式</div>
+          <div id="formatText" class="m-val">--</div>
+        </div>
+      </div>
+      <div id="activeDeviceText" class="device-name">当前采集: --</div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const playBtn = document.getElementById('playBtn');
+      const statusPill = document.getElementById('statusPill');
+      const statusText = document.getElementById('statusText');
+      const volumeSlider = document.getElementById('volumeSlider');
+      const volumeText = document.getElementById('volumeText');
+      const muteBtn = document.getElementById('muteBtn');
+      const presetBtns = Array.from(document.querySelectorAll('.preset-btn'));
+      const targetLatencyText = document.getElementById('targetLatencyText');
+      const deviceSelect = document.getElementById('deviceSelect');
+      const deviceHint = document.getElementById('deviceHint');
+      const wakeToggle = document.getElementById('wakeToggle');
+      const wakeNote = document.getElementById('wakeNote');
+      const engineText = document.getElementById('engineText');
+      const bufferText = document.getElementById('bufferText');
+      const rttText = document.getElementById('rttText');
+      const formatText = document.getElementById('formatText');
+      const activeDeviceText = document.getElementById('activeDeviceText');
+
+      let isPlaying = false;
+      let isMuted = false;
+      let targetLatencyMs = 45;
+      let ws = null;
+      let reconnectTimer = null;
+      let pingTimer = null;
+      let wakeLock = null;
+
+      let audioCtx = null;
+      let gainNode = null;
+      let workletNode = null;
+      let useWorklet = false;
+      let nextPlayTime = 0;
+
+      let streamConfig = {
+        sampleRate: 48000,
+        channels: 2,
+        deviceName: '',
+        deviceIndex: null,
+      };
+
+      function setStatus(state, text) {
+        statusPill.className = 'status-pill' + (state ? ' ' + state : '');
+        statusText.textContent = text;
+      }
+
+      function applyGain() {
+        const val = isMuted ? 0 : Number(volumeSlider.value) / 100;
+        if (gainNode && audioCtx) {
+          gainNode.gain.setTargetAtTime(val, audioCtx.currentTime, 0.01);
+        }
+        volumeText.textContent = isMuted ? '静音' : `${volumeSlider.value}%`;
+        muteBtn.classList.toggle('muted', isMuted);
+        muteBtn.textContent = isMuted ? '已静音' : '静音';
+      }
+
+      function updateFormatDisplay() {
+        formatText.textContent = `${streamConfig.sampleRate} Hz / ${streamConfig.channels}ch`;
+        activeDeviceText.textContent = `当前采集: ${streamConfig.deviceName || '--'}`;
+        if (streamConfig.deviceIndex !== null && deviceSelect.value !== String(streamConfig.deviceIndex)) {
+          deviceSelect.value = String(streamConfig.deviceIndex);
+        }
+      }
+
+      async function fetchInfo() {
+        try {
+          const res = await fetch('/api/info', { cache: 'no-store' });
+          if (!res.ok) return;
+          const info = await res.json();
+          streamConfig.sampleRate = info.sampleRate;
+          streamConfig.channels = info.channels;
+          streamConfig.deviceName = info.deviceName;
+          streamConfig.deviceIndex = info.deviceIndex;
+
+          deviceSelect.innerHTML = '';
+          (info.devices || []).forEach((dev) => {
+            const opt = document.createElement('option');
+            opt.value = String(dev.index);
+            const suffix = dev.isDefault ? ' [默认]' : '';
+            opt.textContent = `${dev.name} (${dev.sampleRate}Hz)${suffix}`;
+            if (dev.index === info.deviceIndex) opt.selected = true;
+            deviceSelect.appendChild(opt);
+          });
+          updateFormatDisplay();
+        } catch (_err) {
+          deviceHint.textContent = '读取失败';
+        }
+      }
+
+      async function initAudioEngine(config) {
+        const AudioContextCls = window.AudioContext || window.webkitAudioContext;
+        if (!audioCtx || audioCtx.sampleRate !== config.sampleRate) {
+          if (workletNode) {
+            try { workletNode.disconnect(); } catch (_e) {}
+            workletNode = null;
+          }
+          if (audioCtx) {
+            try { await audioCtx.close(); } catch (_e) {}
+          }
+          try {
+            audioCtx = new AudioContextCls({
+              sampleRate: config.sampleRate,
+              latencyHint: 'interactive',
+            });
+          } catch (_e) {
+            audioCtx = new AudioContextCls({ latencyHint: 'interactive' });
+          }
+          gainNode = audioCtx.createGain();
+          gainNode.connect(audioCtx.destination);
+          applyGain();
+        }
+
+        if (audioCtx.state === 'suspended') {
+          await audioCtx.resume();
+        }
+
+        if (audioCtx.audioWorklet && window.isSecureContext) {
+          try {
+            if (!workletNode) {
+              await audioCtx.audioWorklet.addModule('/worklet.js');
+              workletNode = new AudioWorkletNode(audioCtx, 'pcm-stream-processor', {
+                numberOfInputs: 0,
+                numberOfOutputs: 1,
+                outputChannelCount: [2],
+              });
+              workletNode.port.onmessage = (ev) => {
+                if (ev.data && ev.data.type === 'stats') {
+                  bufferText.textContent = `${ev.data.bufferedMs.toFixed(1)} ms`;
+                }
+              };
+              workletNode.connect(gainNode);
+            }
+            workletNode.port.postMessage({
+              type: 'config',
+              inSampleRate: config.sampleRate,
+              channels: config.channels,
+              targetLatencyMs,
+            });
+            useWorklet = true;
+            engineText.textContent = 'AudioWorklet (低延迟)';
+            return;
+          } catch (_err) {
+            useWorklet = false;
+          }
+        }
+
+        // Fallback for non-secure HTTP LAN contexts
+        useWorklet = false;
+        nextPlayTime = 0;
+        engineText.textContent = 'WebAudio 兼容模式';
+      }
+
+      function playFallbackPcm(arrayBuffer) {
+        if (!audioCtx || !gainNode) return;
+        const int16 = new Int16Array(arrayBuffer);
+        const ch = streamConfig.channels === 1 ? 1 : 2;
+        const frames = Math.floor(int16.length / ch);
+        if (frames <= 0) return;
+
+        const audioBuf = audioCtx.createBuffer(ch, frames, streamConfig.sampleRate);
+        const inv = 1 / 32768;
+        for (let c = 0; c < ch; c++) {
+          const data = audioBuf.getChannelData(c);
+          for (let i = 0; i < frames; i++) {
+            data[i] = int16[i * ch + c] * inv;
+          }
+        }
+
+        const now = audioCtx.currentTime;
+        const targetSec = targetLatencyMs / 1000;
+        const maxDriftSec = Math.max(targetSec * 2.5, targetSec + 0.08);
+        if (nextPlayTime < now || nextPlayTime > now + maxDriftSec) {
+          nextPlayTime = now + targetSec;
+        }
+
+        const src = audioCtx.createBufferSource();
+        src.buffer = audioBuf;
+        src.connect(gainNode);
+        src.start(nextPlayTime);
+        nextPlayTime += audioBuf.duration;
+
+        const bufferedMs = Math.max(0, (nextPlayTime - now) * 1000);
+        bufferText.textContent = `${bufferedMs.toFixed(1)} ms`;
+      }
+
+      function startPingLoop() {
+        stopPingLoop();
+        pingTimer = setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'ping', t: performance.now() }));
+          }
+        }, 1500);
+      }
+
+      function stopPingLoop() {
+        if (pingTimer) {
+          clearInterval(pingTimer);
+          pingTimer = null;
+        }
+      }
+
+      function connectWs() {
+        if (!isPlaying) return;
+        clearTimeout(reconnectTimer);
+        setStatus('connecting', '连接中…');
+
+        const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const url = `${proto}//${location.host}/ws`;
+        const socket = new WebSocket(url);
+        socket.binaryType = 'arraybuffer';
+        ws = socket;
+
+        socket.onopen = () => {
+          if (ws !== socket) return;
+          setStatus('connected', '已连接');
+          startPingLoop();
+          socket.send(JSON.stringify({ type: 'ping', t: performance.now() }));
+        };
+
+        socket.onmessage = async (event) => {
+          if (ws !== socket || !isPlaying) return;
+          if (typeof event.data === 'string') {
+            try {
+              const msg = JSON.parse(event.data);
+              if (msg.type === 'config') {
+                streamConfig = {
+                  sampleRate: msg.sampleRate,
+                  channels: msg.channels,
+                  deviceName: msg.deviceName,
+                  deviceIndex: msg.deviceIndex,
+                };
+                updateFormatDisplay();
+                await initAudioEngine(streamConfig);
+              } else if (msg.type === 'pong' && typeof msg.t === 'number') {
+                const rtt = Math.max(0, performance.now() - msg.t);
+                rttText.textContent = `${rtt.toFixed(1)} ms`;
+              }
+            } catch (_e) {}
+            return;
+          }
+
+          if (event.data instanceof ArrayBuffer) {
+            if (useWorklet && workletNode) {
+              const buf = event.data;
+              workletNode.port.postMessage({ type: 'pcm', buffer: buf }, [buf]);
+            } else {
+              playFallbackPcm(event.data);
+            }
+          }
+        };
+
+        socket.onerror = () => {
+          if (ws !== socket) return;
+          setStatus('error', '连接异常');
+        };
+
+        socket.onclose = () => {
+          if (ws !== socket) return;
+          stopPingLoop();
+          ws = null;
+          if (isPlaying) {
+            setStatus('connecting', '重连中…');
+            reconnectTimer = setTimeout(connectWs, 1500);
+          } else {
+            setStatus('', '未连接');
+          }
+        };
+      }
+
+      async function startPlaying() {
+        isPlaying = true;
+        playBtn.textContent = '停止播放';
+        playBtn.classList.add('playing');
+        await initAudioEngine(streamConfig);
+        connectWs();
+        if (wakeToggle.checked) await requestWakeLock();
+      }
+
+      async function stopPlaying() {
+        isPlaying = false;
+        clearTimeout(reconnectTimer);
+        stopPingLoop();
+        if (ws) {
+          try { ws.close(); } catch (_e) {}
+          ws = null;
+        }
+        if (workletNode) {
+          workletNode.port.postMessage({ type: 'reset' });
+        }
+        nextPlayTime = 0;
+        if (audioCtx && audioCtx.state === 'running') {
+          try { await audioCtx.suspend(); } catch (_e) {}
+        }
+        playBtn.textContent = '开始播放';
+        playBtn.classList.remove('playing');
+        setStatus('', '未连接');
+        engineText.textContent = '待机';
+        bufferText.textContent = '-- ms';
+        rttText.textContent = '-- ms';
+        await releaseWakeLock();
+      }
+
+      async function requestWakeLock() {
+        if (!('wakeLock' in navigator)) {
+          wakeNote.textContent = '当前地址为 HTTP，浏览器不支持防息屏（USB 模式支持）';
+          wakeToggle.checked = false;
+          return;
+        }
+        try {
+          wakeLock = await navigator.wakeLock.request('screen');
+          wakeNote.textContent = '已开启屏幕常亮';
+          wakeLock.addEventListener('release', () => {
+            if (!isPlaying || !wakeToggle.checked) {
+              wakeNote.textContent = '观影时保持手机屏幕常亮';
+            }
+          });
+        } catch (_err) {
+          wakeNote.textContent = '屏幕常亮请求被系统拒绝';
+          wakeToggle.checked = false;
+        }
+      }
+
+      async function releaseWakeLock() {
+        if (wakeLock) {
+          try { await wakeLock.release(); } catch (_e) {}
+          wakeLock = null;
+        }
+        if ('wakeLock' in navigator) {
+          wakeNote.textContent = '观影时保持手机屏幕常亮';
+        }
+      }
+
+      playBtn.addEventListener('click', () => {
+        if (isPlaying) stopPlaying();
+        else startPlaying();
+      });
+
+      volumeSlider.addEventListener('input', () => {
+        if (isMuted && Number(volumeSlider.value) > 0) isMuted = false;
+        applyGain();
+      });
+
+      muteBtn.addEventListener('click', () => {
+        isMuted = !isMuted;
+        applyGain();
+      });
+
+      presetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          targetLatencyMs = Number(btn.dataset.ms);
+          targetLatencyText.textContent = `${targetLatencyMs} ms`;
+          presetBtns.forEach((b) => b.classList.toggle('active', b === btn));
+          if (workletNode) {
+            workletNode.port.postMessage({
+              type: 'setTargetLatency',
+              targetLatencyMs,
+            });
+          }
+        });
+      });
+
+      deviceSelect.addEventListener('change', async () => {
+        const idx = Number(deviceSelect.value);
+        if (Number.isNaN(idx)) return;
+        deviceHint.textContent = '正在切换…';
+        try {
+          const res = await fetch('/api/device', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ index: idx }),
+          });
+          if (!res.ok) throw new Error('切换失败');
+          const info = await res.json();
+          streamConfig.sampleRate = info.sampleRate;
+          streamConfig.channels = info.channels;
+          streamConfig.deviceName = info.deviceName;
+          streamConfig.deviceIndex = info.deviceIndex;
+          updateFormatDisplay();
+          deviceHint.textContent = '已切换';
+        } catch (_err) {
+          deviceHint.textContent = '切换失败';
+        }
+      });
+
+      wakeToggle.addEventListener('change', () => {
+        if (wakeToggle.checked) requestWakeLock();
+        else releaseWakeLock();
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && isPlaying && wakeToggle.checked) {
+          requestWakeLock();
+        }
+      });
+
+      if (!('wakeLock' in navigator)) {
+        wakeNote.textContent = '当前地址为 HTTP，浏览器不支持防息屏（USB 模式支持）';
+      }
+
+      fetchInfo();
+    })();
+  </script>
+</body>
+</html>
+
